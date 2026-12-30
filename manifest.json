@@ -1,5 +1,5 @@
 {
-    "name" : "扫一扫",
+    "name" : "扫描仪（自用）",
     "appid" : "__UNI__A0B5ADB",
     "description" : "",
     "versionName" : "1.0.0",
@@ -50,10 +50,7 @@
     "quickapp" : {},
     /* 小程序特有相关 */
     "mp-weixin" : {
-        "appid" : "",
-        "appsecret" : "",
-        "appid" : "",
-        "appsecret" : "",
+        "appid" : "wxbb7df872f2da8d2d",
         "setting" : {
             "urlCheck" : false,
             "minified" : true

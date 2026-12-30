@@ -51,6 +51,7 @@
 
 <script>
 	const goodsInfoObj = uniCloud.importObject('goodsInfoObj')
+	import { playScanSound } from '@/local-cloud-shim.js'
 
 	export default {
 		data() {
@@ -126,8 +127,12 @@
 				try {
 					const res = await goodsInfoObj.findGoods(code)
 					if (res.code === 0) {
+						playScanSound()
 						this.currentGoods = res.data
+
+
 						this.showGoodsPopup = true
+
 					} else if(res.code===-1){
 						uni.showToast({
 							title: '未登录/登录过期',

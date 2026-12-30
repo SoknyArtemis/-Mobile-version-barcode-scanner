@@ -2,7 +2,7 @@
 	"pages": [{
 			"path": "pages/home/home",
 			"style": {
-				"navigationBarTitleText": "首页"
+				"navigationBarTitleText": "扫描仪（自用）"
 			}
 		},
 		{
@@ -58,7 +58,7 @@
 	],
 	"globalStyle": {
 		"navigationBarTextStyle": "black",
-		"navigationBarTitleText": "码上识物铺",
+		"navigationBarTitleText": "扫描仪（自用）",
 		"navigationBarBackgroundColor": "#F8F8F8",
 		"backgroundColor": "#F8F8F8"
 	},
@@ -96,7 +96,7 @@
 	"subPackages": [{
 		"root": "pages/subpack",
 		"pages": [{
-			"path": "explanation/explanation",
+			"path": "explanation/Explanation",
 			"style": {
 				"navigationBarTitleText": "",
 				"enablePullDownRefresh": false

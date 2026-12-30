@@ -129,13 +129,19 @@
 
 			async getUserInfo() {
 				try {
-					let userInfo = uni.getStorageSync('uni-id-pages-userInfo')
-					if (this.isJSON(userInfo)) {
-						userInfo = JSON.parse(userInfo)
+					const raw = uni.getStorageSync('uni-id-pages-userInfo')
+					let userInfo = raw
+					if (typeof raw === 'string' && raw) {
+						try {
+							userInfo = JSON.parse(raw)
+						} catch (e) {
+							userInfo = {}
+						}
 					}
-					this.userInfo = userInfo || {}
+					this.userInfo = userInfo && typeof userInfo === 'object' && !Array.isArray(userInfo) ? userInfo : {}
 				} catch (error) {
 					console.error('获取用户信息时发生错误:', error);
+					this.userInfo = {}
 				}
 			},
 
@@ -191,15 +197,16 @@
 							}
 
 							// 更新用户信息
-							await db.collection('uni-id-users').doc(this.userInfo._id).update({
+							const updateRes = await db.collection('uni-id-users').doc(this.userInfo._id).update({
 								avatar_file: avatarUrl
 							})
+							if (!updateRes || !updateRes.result || updateRes.result.updated === 0) {
+								throw new Error('本地用户不存在，头像未保存')
+							}
 
 							// 更新本地存储
 							this.userInfo.avatar_file = avatarUrl
-
-
-							uni.setStorageSync('uni-id-pages-userInfo', JSON.stringify(this.userInfo))
+							uni.setStorageSync('uni-id-pages-userInfo', this.userInfo)
 
 							uni.hideLoading()
 							uni.showToast({
@@ -235,14 +242,16 @@
 				}
 
 				try {
-
 					console.log(this.userInfo._id)
-					await db.collection('uni-id-users').where('_id==$env.uid').update({
+					const updateRes = await db.collection('uni-id-users').where('_id==$env.uid').update({
 						nickname: this.newNickname
 					})
+					if (!updateRes || !updateRes.result || updateRes.result.updated === 0) {
+						throw new Error((updateRes && updateRes.error) || '本地用户不存在，昵称未保存')
+					}
 
 					this.userInfo.nickname = this.newNickname
-					uni.setStorageSync('uni-id-pages-userInfo', JSON.stringify(this.userInfo))
+					uni.setStorageSync('uni-id-pages-userInfo', this.userInfo)
 
 					this.closeNicknamePopup()
 					uni.showToast({
@@ -250,9 +259,10 @@
 						icon: 'success'
 					})
 				} catch (e) {
+					console.error('更新昵称失败', e)
 					uni.showToast({
-						title: '更新失败',
-						icon: 'error'
+						title: (e && e.message) || '更新失败',
+						icon: 'none'
 					})
 				}
 			},
@@ -363,7 +373,12 @@
 					}
 
 				} catch (error) {
-					console.log(error)
+					console.error('导入失败', error)
+					uni.showToast({
+						title: (error && (error.message || error.msg)) || '导入失败',
+						icon: 'none',
+						duration: 2000
+					})
 				}
 			},
 
@@ -372,7 +387,74 @@
 			async handleExport() {
 				try {
 					const res = await goodsExportImport.exportGoods();
-					if (res.code === 200) {
+					console.log('导出结果', res)
+					if (res.code === 200 || res.code === 0) {
+						if (res.local && res.filePath) {
+							// #ifdef H5
+							if (typeof document !== 'undefined' && typeof URL !== 'undefined') {
+								const a = document.createElement('a')
+								a.href = res.filePath
+								a.download = res.fileName || 'goods_export.xlsx'
+								document.body.appendChild(a)
+								a.click()
+								document.body.removeChild(a)
+							} else {
+								uni.showToast({
+									title: '当前环境不支持直接下载',
+									icon: 'none'
+								})
+							}
+							// #endif
+							// #ifndef H5
+							// #ifdef APP-PLUS
+							if (typeof plus !== 'undefined' && plus.runtime && plus.runtime.openFile) {
+								try {
+									plus.runtime.openFile(res.filePath, {}, (err) => {
+										console.error('打开文件失败', err)
+										uni.showToast({
+											title: (err && (err.message || err.errMsg)) || '打开文件失败',
+											icon: 'none'
+										})
+									})
+								} catch (e) {
+									console.error('openFile 异常', e)
+									uni.showToast({
+										title: (e && (e.message || e.errMsg)) || '打开文件失败',
+										icon: 'none'
+									})
+								}
+							} else {
+								uni.showToast({
+									title: '当前环境不支持打开文件',
+									icon: 'none'
+								})
+							}
+							// #endif
+							// #ifndef APP-PLUS
+							try {
+								uni.openDocument({
+									filePath: res.filePath,
+									fileType: 'xlsx',
+									showMenu: true,
+									fail: (err) => {
+										console.error('打开文件失败', err)
+										uni.showToast({
+											title: (err && (err.errMsg || err.message)) || '打开文件失败',
+											icon: 'none'
+										})
+									}
+								})
+							} catch (e) {
+								console.error('openDocument 异常', e)
+								uni.showToast({
+									title: (e && (e.message || e.errMsg)) || '打开文件失败',
+									icon: 'none'
+								})
+							}
+							// #endif
+							// #endif
+							return
+						}
 						this.tmpurl = res.downloadUrl
 						this.$refs.exportPopup.open()
 						this.coypContent(this.tmpurl)
@@ -381,13 +463,14 @@
 						return
 					} else {
 						uni.showToast({
-							title: '导出失败',
+							title: res.message || res.msg || '导出失败',
 							icon: 'none'
 						})
 					}
 				} catch (e) {
+					console.error('导出异常', e)
 					uni.showToast({
-						title: '导出失败',
+						title: (e && (e.message || e.errMsg)) || '导出失败',
 						icon: 'none'
 					})
 				}

@@ -65,6 +65,7 @@
 
 <script>
 	const goodsInfoObj = uniCloud.importObject('goodsInfoObj')
+	import { playScanSound } from '@/local-cloud-shim.js'
 	import {
 		store
 	} from '@/uni_modules/uni-id-pages/common/store.js'
@@ -92,7 +93,7 @@
 					return
 				}
 
-				if (currentTime - this.lastScanTime < 2000) {
+				if (currentTime - this.lastScanTime < 4000) {
 					return
 				}
 				this.lastScanTime = currentTime
@@ -109,10 +110,15 @@
 				try {
 					const code = e.detail.result
 					console.log('handleScan', code)
+					const norm = (v) => String(v == null ? '' : v).replace(/[\s\u200B-\u200D]/g, '')
+					const target = norm(code)
 					// 检查是否已存在
-					const existingItem = this.goodsList.find(item => item.goods_sn === code)
+					const existingItem = this.goodsList.find(item => norm(item.goods_sn) === target)
+
 					if (existingItem) {
+						playScanSound()
 						// 已存在则直接增加数量
+
 						const index = this.goodsList.indexOf(existingItem)
 						this.updateQuantity(index, 1)
 						this.scanning = false
@@ -122,7 +128,9 @@
 					const res = await goodsInfoObj.findGoods(code)
 
 					if (res.code === 0) {
+						playScanSound()
 						const goods = res.data
+
 						// 添加新商品
 						this.goodsList.unshift({
 							...goods,
@@ -142,9 +150,12 @@
 							})
 						}, 1000)
 					} else {
+						const raw = String(code == null ? '' : code)
+						const short = raw.length > 24 ? raw.slice(0, 24) + '…' : raw
 						uni.showToast({
-							title: '商品不存在',
-							icon: 'error'
+							title: '无此商品:' + short,
+							icon: 'none',
+							duration: 2000
 						})
 					}
 				} catch (e) {
